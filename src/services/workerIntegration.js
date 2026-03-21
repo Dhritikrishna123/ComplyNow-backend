@@ -128,31 +128,45 @@ async function submitAuditToWorker({
   harTraffic,
   targetBaseUrl
 }) {
-  const workerUrl = process.env.WORKER_URL;
-  if (!workerUrl) throw new Error("WORKER_URL environment variable is not configured");
-
+  const workerUrl = process.env.WORKER_URL || "http://localhost:8000";
   const requestId = crypto.randomUUID();
   let finalPrivacyText = privacyPolicyText || null;
   let openApiSpec = null;
   let probedHeaders = null;
 
-  // 1 & 2. Probe BaseUrl details if provided and combined/traffic mode
-  if (targetBaseUrl && ['combined', 'traffic'].includes(auditMode)) {
+  // Map frontend modes ('api', 'document', 'combined') to v2 worker modes ('traffic', 'document', 'combined')
+  let mappedWorkerMode = (auditMode === 'api') ? 'traffic' : auditMode;
+  if (!['document', 'traffic', 'combined'].includes(mappedWorkerMode)) {
+    mappedWorkerMode = 'combined'; // Safe default
+  }
+
+  // 1 & 2. Probe BaseUrl details if provided. Frontend sends targetBaseUrl across all modes if scanning a URL.
+  // In 'api'/'traffic' or 'combined' mode, we probe the API endpoints.
+  if (targetBaseUrl && ['combined', 'traffic', 'api'].includes(auditMode)) {
     openApiSpec = await fetchOpenApiSpec(targetBaseUrl);
     probedHeaders = await probeSecurityHeaders(targetBaseUrl);
   }
 
-  // 3. Privacy Policy
-  if (!finalPrivacyText && privacyPolicyUrl) {
-    finalPrivacyText = await fetchPrivacyPolicy(privacyPolicyUrl);
+  // 3. Privacy Policy. If privacyPolicyUrl is missing, use targetBaseUrl if they want a policy scanned.
+  const policyTargetUrl = privacyPolicyUrl || (['combined', 'document'].includes(auditMode) ? targetBaseUrl : null);
+  if (!finalPrivacyText && policyTargetUrl) {
+    finalPrivacyText = await fetchPrivacyPolicy(policyTargetUrl);
   }
 
   // 4. Validate HAR
   const validatedHar = validateHar(harTraffic);
 
+  // 5. Enforce Data Extraction before hitting worker (Fix for 100% compliant dead URLs)
+  const hasDocuments = finalPrivacyText || apiText || dbSchemaText;
+  const hasLiveData = validatedHar || openApiSpec || probedHeaders;
+  
+  if (!hasDocuments && !hasLiveData) {
+    throw new Error("NO_DATA_EXTRACTED: Could not extract any valid compliance data from the remote URL or provided inputs.");
+  }
+
   // Construct Contract v2.0 Request
   const requestPayload = {
-    audit_mode: auditMode,
+    audit_mode: mappedWorkerMode,
     documents: {
       privacy_policy_text: finalPrivacyText ? finalPrivacyText.trim().slice(0, 50000) : null,
       api_text: apiText ? apiText.trim().slice(0, 50000) : null,
@@ -167,30 +181,33 @@ async function submitAuditToWorker({
 
   logger.info(`Submitting audit [${requestId}] to worker: ${workerUrl}/run-audit`);
 
-  const workerResponse = await fetch(`${workerUrl}/run-audit`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Request-ID': requestId
-    },
-    body: JSON.stringify(requestPayload)
-  });
+  try {
+    const response = await fetch(`${workerUrl}/run-audit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(requestPayload),
+      // 5-minute timeout for deep AI analysis
+      signal: AbortSignal.timeout(300000)
+    });
 
-  if (!workerResponse.ok) {
-    const errorBody = await workerResponse.text();
-    throw new Error(`Worker returned ${workerResponse.status}: ${errorBody}`);
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Worker responded with ${response.status}: ${errText}`);
+    }
+
+    const workerResponse = await response.json();
+
+    return {
+      requestId,
+      result: workerResponse,
+      requestlyImportPayload: workerResponse.requestly_bundle || null
+    };
+  } catch (error) {
+    logger.error(`Failed executing audit on worker: ${error.message}`);
+    throw error;
   }
-
-  const result = await workerResponse.json();
-
-  // 5. Build Requestly payload if simulations exist
-  const requestlyImportPayload = buildRequestlySharedList(result.fix_simulations);
-
-  return {
-    requestId,
-    result,
-    requestlyImportPayload
-  };
 }
 
 module.exports = {
