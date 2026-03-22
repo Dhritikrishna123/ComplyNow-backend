@@ -145,35 +145,35 @@ router.get('/mock/audits/:id/report', (req, res) => {
       overallScore: 62,
       grade: 'C+',
       riskLevel: 'high',
-      frameworkScores: { GDPR: { score: 55 }, DPDP: { score: 48 }, SECURITY: { score: 72 } },
+      frameworkScores: { OWASP: { score: 55 }, NIST_SSF: { score: 48 }, SECURITY: { score: 72 } },
       totalRules: 20,
       passedRules: 12,
       failedRules: 8,
       criticalFailures: 2
     },
     findings: [
-      { ruleCode: 'SEC-01', status: 'fail', severity: 'critical', title: 'Missing encryption at rest', reason: 'Database is not encrypted', fixSuggestion: 'Enable KMS encryption', lawReference: 'GDPR Art. 32', framework: 'SECURITY', category: 'Storage' },
-      { ruleCode: 'SEC-02', status: 'pass', severity: 'medium', title: 'TLS 1.2+ Enforced', reason: 'Verified load balancer config', fixSuggestion: 'None', lawReference: 'GDPR Art. 32', framework: 'SECURITY', category: 'Network' },
-      { ruleCode: 'SEC-03', status: 'warn', severity: 'high', title: 'Weak Password Policy', reason: 'Minimum length is 8 characters', fixSuggestion: 'Increase minimum to 12', lawReference: 'NIST 800-63B', framework: 'SECURITY', category: 'IAM' },
-      { ruleCode: 'PRIV-01', status: 'fail', severity: 'critical', title: 'No cookie consent mechanism', reason: 'Non-essential cookies set before consent', fixSuggestion: 'Implement OneTrust', lawReference: 'ePrivacy Directive', framework: 'GDPR', category: 'Consent' },
-      { ruleCode: 'PRIV-02', status: 'pass', severity: 'low', title: 'Privacy Policy Accessible', reason: 'Link exists in footer', fixSuggestion: 'None', lawReference: 'GDPR Art. 13', framework: 'GDPR', category: 'Transparency' },
-      { ruleCode: 'PRIV-03', status: 'warn', severity: 'high', title: 'Data Retention Unclear', reason: 'Terms lack specific deletion timelines', fixSuggestion: 'Define precise retention periods', lawReference: 'GDPR Art. 5', framework: 'GDPR', category: 'Retention' },
-      { ruleCode: 'THIRD-01', status: 'pass', severity: 'high', title: 'DPA Agreements Signed', reason: 'Found DPA records for top 5 vendors', fixSuggestion: 'None', lawReference: 'GDPR Art. 28', framework: 'GDPR', category: 'Third_Parties' },
-      { ruleCode: 'USER-01', status: 'fail', severity: 'high', title: 'Missing Data Export functionality', reason: 'No self-serve DSAR portal', fixSuggestion: 'Build generic JSON export', lawReference: 'GDPR Art. 20', framework: 'GDPR', category: 'User_Rights' }
+      { ruleCode: 'SEC-01', status: 'fail', severity: 'critical', title: 'Missing encryption at rest', reason: 'Database is not encrypted', fixSuggestion: 'Enable KMS encryption', lawReference: 'NIST_SSF PR.AC-1', framework: 'SECURITY', category: 'Storage' },
+      { ruleCode: 'SEC-02', status: 'pass', severity: 'medium', title: 'TLS 1.2+ Enforced', reason: 'Verified load balancer config', fixSuggestion: 'None', lawReference: 'NIST_SSF PR.DS-2', framework: 'SECURITY', category: 'Network' },
+      { ruleCode: 'SEC-03', status: 'warn', severity: 'high', title: 'Weak Password Policy', reason: 'Minimum length is 8 characters', fixSuggestion: 'Increase minimum to 12', lawReference: 'NIST_SSF PW.4', framework: 'SECURITY', category: 'IAM' },
+      { ruleCode: 'API-01', status: 'fail', severity: 'critical', title: 'Missing Authentication', reason: 'The API endpoint does not require an API key or bearer token.', fixSuggestion: 'Implement JWT auth or require short-lived API keys.', lawReference: 'OWASP API2:2023', framework: 'OWASP', category: 'Auth' },
+      { ruleCode: 'API-02', status: 'pass', severity: 'low', title: 'Rate Limiting Present', reason: 'Verified 429 response on burst traffic', fixSuggestion: 'None', lawReference: 'OWASP API4:2023', framework: 'OWASP', category: 'Resource' },
+      { ruleCode: 'API-03', status: 'warn', severity: 'high', title: 'Excessive Data Exposure', reason: 'API returns internal database IDs and full user objects', fixSuggestion: 'Implement response DTOs', lawReference: 'OWASP API3:2023', framework: 'OWASP', category: 'Data' },
+      { ruleCode: 'THIRD-01', status: 'pass', severity: 'high', title: 'Third-party Dependencies Updated', reason: 'No critical CVEs found in package manifest', fixSuggestion: 'None', lawReference: 'NIST_SSF SA-11', framework: 'NIST_SSF', category: 'Third_Parties' },
+      { ruleCode: 'API-04', status: 'fail', severity: 'high', title: 'Improper Inventory Management', reason: 'Found documented admin endpoints accessible without VPN', fixSuggestion: 'Restrict access to internal network', lawReference: 'OWASP API9:2023', framework: 'OWASP', category: 'Inventory' }
     ],
     actionPlan: [
       { ruleCode: 'SEC-01', action: 'Enable database encryption at rest' },
-      { ruleCode: 'PRIV-01', action: 'Implement cookie banner restricting tracking until opted-in' },
-      { ruleCode: 'USER-01', action: 'Build self-serve data portability tool' },
-      { ruleCode: 'PRIV-03', action: 'Update privacy policy with strict retention rules' },
-      { ruleCode: 'SEC-03', action: 'Update IAM password complexity requirements' }
+      { ruleCode: 'API-01', action: 'Implement JWT authentication on all exposed endpoints' },
+      { ruleCode: 'API-04', action: 'Restrict documentation/admin endpoints to internal network' },
+      { ruleCode: 'API-03', action: 'Deploy Data Transfer Objects (DTOs) to restrict exposed fields' },
+      { ruleCode: 'SEC-03', action: 'Update IAM password complexity requirements to NIST guidelines' }
     ],
     aiAnalysis: {
-      data_collection: 'Excessive PII collected on signup (DOB, phone).',
-      retention: 'No automated purging detected.',
-      consent: 'Consent bundled with ToS, invalid under GDPR.',
-      user_rights: 'Manual DSAR process is slow but compliant if fulfilled within 30 days.',
-      third_parties: 'Analytics vendor uses tracking pixel without disclosure.'
+      authentication: 'Multiple endpoints lack robust JWT or bearer token enforcement.',
+      data_exposure: 'Internal user models with hashed passwords are leaked in GET /users.',
+      rate_limiting: 'Basic rate limiting exists but is missing on the login route.',
+      injection: 'Input validation is mostly sound, but missing constraints on search queries.',
+      third_parties: 'Dependencies are updated and no known malicious packages are present.'
     }
   };
   res.json(report);
@@ -195,7 +195,7 @@ router.get('/mock/reports/summary', (req, res) => {
 router.get('/mock/rules', (req, res) => {
   res.json([
     { code: 'SEC-01', description: 'Database encryption required' },
-    { code: 'PRIV-01', description: 'Cookie consent required' }
+    { code: 'API-01', description: 'API Authentication required' }
   ]);
 });
 

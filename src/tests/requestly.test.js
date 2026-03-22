@@ -190,8 +190,10 @@ test('Mock endpoints: GET /requestly/mock/audits/:id with 30s old timestamp retu
 
 test('HAR export: GET /requestly/har returns valid HAR 1.2 envelope', async () => {
   // Use mock authenticate header
+  const jwt = require('jsonwebtoken');
+  const validToken = jwt.sign({ id: 1, email: 'test@test.com' }, process.env.JWT_SECRET || 'super-secret-complynow-key');
   const res = await fetchLocal(`/requestly/har`, {
-    headers: { 'Authorization': 'Bearer test' }
+    headers: { 'Authorization': `Bearer ${validToken}` }
   });
   assert.strictEqual(res.status, 200);
   const data = JSON.parse(res.body);
@@ -200,9 +202,11 @@ test('HAR export: GET /requestly/har returns valid HAR 1.2 envelope', async () =
 });
 
 test('HAR export: DELETE /requestly/har clears entries and returns deleted count', async () => {
+  const jwt = require('jsonwebtoken');
+  const validToken = jwt.sign({ id: 1, email: 'test@test.com' }, process.env.JWT_SECRET || 'super-secret-complynow-key');
   const res = await fetchLocal(`/requestly/har`, {
      method: 'DELETE',
-     headers: { 'Authorization': 'Bearer test' }
+     headers: { 'Authorization': `Bearer ${validToken}` }
   });
   assert.strictEqual(res.status, 200);
   const data = JSON.parse(res.body);

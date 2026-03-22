@@ -62,25 +62,6 @@ async function probeSecurityHeaders(baseUrl) {
 }
 
 /**
- * 3. Fetch privacy policy text
- */
-async function fetchPrivacyPolicy(url) {
-  if (!url) return null;
-  
-  try {
-    logger.debug(`Fetching privacy policy from ${url}`);
-    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    if (response.ok) {
-        let text = await response.text();
-        return text.trim().slice(0, 50000);
-    }
-  } catch (err) {
-    logger.warn(`Failed to fetch privacy policy: ${err.message}`);
-  }
-  return null;
-}
-
-/**
  * 4. Validate HAR
  */
 function validateHar(harObject) {
@@ -121,8 +102,6 @@ function buildRequestlySharedList(fixSimulations) {
  */
 async function submitAuditToWorker({
   auditMode = 'document',
-  privacyPolicyUrl,
-  privacyPolicyText,
   apiText,
   dbSchemaText,
   harTraffic,
@@ -130,7 +109,6 @@ async function submitAuditToWorker({
 }) {
   const workerUrl = process.env.WORKER_URL || "http://localhost:8000";
   const requestId = crypto.randomUUID();
-  let finalPrivacyText = privacyPolicyText || null;
   let openApiSpec = null;
   let probedHeaders = null;
 
@@ -147,17 +125,13 @@ async function submitAuditToWorker({
     probedHeaders = await probeSecurityHeaders(targetBaseUrl);
   }
 
-  // 3. Privacy Policy. If privacyPolicyUrl is missing, use targetBaseUrl if they want a policy scanned.
-  const policyTargetUrl = privacyPolicyUrl || (['combined', 'document'].includes(auditMode) ? targetBaseUrl : null);
-  if (!finalPrivacyText && policyTargetUrl) {
-    finalPrivacyText = await fetchPrivacyPolicy(policyTargetUrl);
-  }
+  // 3. (Removed Privacy Policy logic)
 
   // 4. Validate HAR
   const validatedHar = validateHar(harTraffic);
 
   // 5. Enforce Data Extraction before hitting worker (Fix for 100% compliant dead URLs)
-  const hasDocuments = finalPrivacyText || apiText || dbSchemaText;
+  const hasDocuments = apiText || dbSchemaText;
   const hasLiveData = validatedHar || openApiSpec || probedHeaders;
   
   if (!hasDocuments && !hasLiveData) {
@@ -168,7 +142,6 @@ async function submitAuditToWorker({
   const requestPayload = {
     audit_mode: mappedWorkerMode,
     documents: {
-      privacy_policy_text: finalPrivacyText ? finalPrivacyText.trim().slice(0, 50000) : null,
       api_text: apiText ? apiText.trim().slice(0, 50000) : null,
       db_schema_text: dbSchemaText ? dbSchemaText.trim().slice(0, 50000) : null
     },
@@ -215,7 +188,6 @@ async function submitAuditToWorker({
 module.exports = {
   fetchOpenApiSpec,
   probeSecurityHeaders,
-  fetchPrivacyPolicy,
   validateHar,
   buildRequestlySharedList,
   submitAuditToWorker

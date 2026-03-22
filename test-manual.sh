@@ -12,7 +12,9 @@ echo "2. Triggering Async Audit Queue (Redis + BullMQ)"
 echo "----------------------------------------"
 WORKER_PAYLOAD='{
   "auditMode": "document",
-  "privacyPolicyText": "We share your data with everyone."
+  "documents": {
+    "api_text": "swagger: 2.0\ninfo:\n  title: Vulnerable API"
+  }
 }'
 
 # We fetch the ID safely and store it

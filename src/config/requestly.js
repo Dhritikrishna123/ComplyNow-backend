@@ -44,7 +44,7 @@ const config = {
   mock: {
     enabled: process.env.REQUESTLY_MOCK_ENABLED === 'true',
     routePrefix: process.env.REQUESTLY_MOCK_PREFIX || '/requestly',
-    allowedEnvs: ["development", "local", "dev"]
+    allowedEnvs: mockEnvs.length > 0 ? mockEnvs : ["development", "local", "dev"]
   },
   har: {
     enabled: process.env.REQUESTLY_HAR_ENABLED === 'true',

@@ -56,17 +56,16 @@ const authenticate = require('./middleware/authenticate');
 // 1. Submit Audit (Enqueue Background Job)
 app.post('/api/v1/audits', authenticate, async (req, res) => {
   try {
-    const { audit_mode, auditMode, targetBaseUrl, privacyPolicyUrl, documents, live_data, privacyPolicyText, apiText, dbSchemaText, harTraffic } = req.body;
+    const { audit_mode, auditMode, targetBaseUrl, documents, live_data, apiText, dbSchemaText, harTraffic } = req.body;
     
     // Support either legacy flat fields or v2.0 nested 'documents' structure
     const finalAuditMode = audit_mode || auditMode || 'combined';
     const finalApiText = documents?.api_text !== undefined ? documents.api_text : apiText;
-    const finalPrivacyPolicyText = documents?.privacy_policy_text !== undefined ? documents.privacy_policy_text : privacyPolicyText;
     const finalDbSchemaText = documents?.db_schema_text !== undefined ? documents.db_schema_text : dbSchemaText;
     const finalHarTraffic = live_data?.har_traffic !== undefined ? live_data.har_traffic : harTraffic;
 
     // Validate that at least one form of input exists
-    if (!targetBaseUrl && !privacyPolicyUrl && !finalPrivacyPolicyText && !finalApiText && !finalDbSchemaText && !finalHarTraffic) {
+    if (!targetBaseUrl && !finalApiText && !finalDbSchemaText && !finalHarTraffic) {
       return res.status(400).json({ error: 'Payload validation failed: No valid audit inputs provided.' });
     }
 
@@ -83,8 +82,6 @@ app.post('/api/v1/audits', authenticate, async (req, res) => {
       const job = await auditQueue.add('process-audit', {
         auditMode: finalAuditMode, 
         targetBaseUrl, 
-        privacyPolicyUrl, 
-        privacyPolicyText: finalPrivacyPolicyText, 
         apiText: finalApiText, 
         dbSchemaText: finalDbSchemaText, 
         harTraffic: finalHarTraffic,
@@ -139,7 +136,6 @@ app.post('/api/v1/audits/from-traffic', async (req, res) => {
       auditMode: audit_mode,
       live_data: live_data,
       apiText: '',
-      privacyPolicyText: '',
       targetBaseUrl: ''
     }, { jobId: audit_id });
 
